@@ -56,8 +56,13 @@ async def _hash_avatar(http: httpx.AsyncClient, url: str) -> str:
         r = await http.get(url, timeout=12)
         if r.status_code != 200 or len(r.content) > 6_000_000 or "image" not in r.headers.get("content-type", "image"):
             return ""
-        h = dhash(r.content)
-        return f"{h:016x}" if h is not None else ""
+        try:
+            from .local_ai import compute_photo_hashes
+            hashes = compute_photo_hashes(r.content)
+            return hashes.get("dhash", "")
+        except Exception:
+            h = dhash(r.content)
+            return f"{h:016x}" if h is not None else ""
     except Exception:  # noqa: BLE001  (formatos no soportados, errores de red...)
         return ""
 

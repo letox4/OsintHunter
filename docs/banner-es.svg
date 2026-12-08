@@ -1,43 +1,130 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0d0a07"/>
-      <stop offset="1" stop-color="#1c1209"/>
+      <stop offset="0" stop-color="#060608"/>
+      <stop offset=".52" stop-color="#0e0c12"/>
+      <stop offset="1" stop-color="#191009"/>
     </linearGradient>
-    <linearGradient id="txt" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ffb066"/>
-      <stop offset="1" stop-color="#ff7a1a"/>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffd08a"/>
+      <stop offset=".45" stop-color="#ff8c2e"/>
+      <stop offset="1" stop-color="#ff5500"/>
     </linearGradient>
-    <radialGradient id="glow" cx=".18" cy=".5" r=".35">
-      <stop offset="0" stop-color="#ff7a1a" stop-opacity=".35"/>
-      <stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/>
+    <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dfd5ca"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff6a00" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#ff7a1a" stop-opacity=".85"/>
+      <stop offset=".55" stop-color="#ffb86b" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ff6a00" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="spotLeft" cx=".14" cy=".46" r=".34">
+      <stop offset="0" stop-color="#ff6a00" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ff6a00" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spotRight" cx=".83" cy=".46" r=".34">
+      <stop offset="0" stop-color="#ff9138" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#ff9138" stop-opacity="0"/>
     </radialGradient>
     <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ff7a1a" stroke-opacity=".07" stroke-width="1"/>
+      <path d="M32 0H0V32" fill="none" stroke="#ff9c4a" stroke-opacity=".045" stroke-width="1"/>
+      <circle cx="0" cy="0" r="1" fill="#ffb86b" fill-opacity=".14"/>
     </pattern>
   </defs>
-  <rect width="1200" height="300" rx="22" fill="url(#bg)"/>
-  <rect width="1200" height="300" rx="22" fill="url(#grid)"/>
-  <rect width="1200" height="300" rx="22" fill="url(#glow)"/>
-  <g stroke="#ff7a1a" stroke-opacity=".35" stroke-width="2">
-    <line x1="820" y1="80" x2="930" y2="140"/><line x1="930" y1="140" x2="1060" y2="95"/>
-    <line x1="930" y1="140" x2="980" y2="235"/><line x1="930" y1="140" x2="850" y2="215"/>
-    <line x1="1060" y1="95" x2="1120" y2="190"/><line x1="980" y1="235" x2="1120" y2="190"/>
+
+  <rect width="1280" height="360" rx="22" fill="url(#bg)"/>
+  <rect width="1280" height="360" rx="22" fill="url(#grid)"/>
+  <rect width="1280" height="360" rx="22" fill="url(#spotLeft)"/>
+  <rect width="1280" height="360" rx="22" fill="url(#spotRight)"/>
+  <rect x="1" y="1" width="1278" height="358" rx="21" fill="none" stroke="#ff9436" stroke-opacity=".20" stroke-width="1.5"/>
+
+  <g fill="none" stroke="#ff8528" stroke-opacity=".65" stroke-width="2" stroke-linecap="square">
+    <path d="M22 44V22h22"/>
+    <path d="M1236 22h22v22"/>
+    <path d="M22 316v22h22"/>
+    <path d="M1236 338h22v-22"/>
   </g>
-  <g fill="#ff7a1a">
-    <circle cx="930" cy="140" r="14"/><circle cx="820" cy="80" r="8" opacity=".8"/>
-    <circle cx="1060" cy="95" r="10" opacity=".85"/><circle cx="980" cy="235" r="9" opacity=".75"/>
-    <circle cx="850" cy="215" r="7" opacity=".6"/><circle cx="1120" cy="190" r="8" opacity=".7"/>
+
+  <text x="56" y="42" font-family="Consolas, Menlo, monospace" font-size="11.5" letter-spacing="2.2" fill="#9a8d82">PLATAFORMA LOCAL DE INTELIGENCIA // OPEN SOURCE // CERO APIS DE PAGO</text>
+  <rect x="1116" y="24" width="110" height="26" rx="6" fill="#ff6a00" fill-opacity=".18" stroke="#ff9436" stroke-opacity=".75" stroke-width="1.2"/>
+  <text x="1171" y="41" text-anchor="middle" font-family="Consolas, Menlo, monospace" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#ffd29d">VERSI&#211;N 2.0</text>
+  <rect x="56" y="58" width="1168" height="1" fill="url(#accentLine)"/>
+
+  <g transform="translate(1030 184)">
+    <circle r="54" fill="none" stroke="#ff7a1a" stroke-opacity=".18" stroke-width="1"/>
+    <circle r="102" fill="none" stroke="#ff7a1a" stroke-opacity=".14" stroke-width="1" stroke-dasharray="5 5"/>
+    <circle r="146" fill="none" stroke="#ff7a1a" stroke-opacity=".09" stroke-width="1"/>
+    <line x1="-156" y1="0" x2="156" y2="0" stroke="#ff7a1a" stroke-opacity=".08" stroke-width="1"/>
+    <line x1="0" y1="-124" x2="0" y2="124" stroke="#ff7a1a" stroke-opacity=".08" stroke-width="1"/>
+    <g stroke="#ff9436" stroke-opacity=".48" stroke-width="1.5">
+      <line x1="0" y1="0" x2="-112" y2="-62"/>
+      <line x1="0" y1="0" x2="96" y2="-70"/>
+      <line x1="0" y1="0" x2="112" y2="54"/>
+      <line x1="0" y1="0" x2="-88" y2="74"/>
+      <line x1="96" y1="-70" x2="112" y2="54" stroke-opacity=".28"/>
+      <line x1="-112" y1="-62" x2="-88" y2="74" stroke-opacity=".28"/>
+    </g>
+    <circle r="18" fill="#18110c" stroke="#ff7a1a" stroke-width="2.4"/>
+    <circle r="7" fill="#ffd08a"/>
+    <g transform="translate(-112 -62)">
+      <circle r="8.5" fill="#0d1418" stroke="#38bdf8" stroke-width="2"/>
+      <rect x="-26" y="-26" width="52" height="15" rx="4" fill="#0c0b0f" stroke="#38bdf8" stroke-opacity=".45" stroke-width="1"/>
+      <text x="0" y="-15" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#bae6fd">OSINT</text>
+    </g>
+    <g transform="translate(96 -70)">
+      <circle r="8.5" fill="#180d0d" stroke="#f87171" stroke-width="2"/>
+      <rect x="-32" y="-26" width="64" height="15" rx="4" fill="#0c0b0f" stroke="#f87171" stroke-opacity=".5" stroke-width="1"/>
+      <text x="0" y="-15" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#fecaca">ELA / DOC</text>
+    </g>
+    <g transform="translate(112 54)">
+      <circle r="8.5" fill="#0c1812" stroke="#34d399" stroke-width="2"/>
+      <rect x="-28" y="13" width="56" height="15" rx="4" fill="#0c0b0f" stroke="#34d399" stroke-opacity=".45" stroke-width="1"/>
+      <text x="0" y="24" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#a7f3d0">GEOINT</text>
+    </g>
+    <g transform="translate(-88 74)">
+      <circle r="8.5" fill="#18140a" stroke="#fbbf24" stroke-width="2"/>
+      <rect x="-30" y="13" width="60" height="15" rx="4" fill="#0c0b0f" stroke="#fbbf24" stroke-opacity=".45" stroke-width="1"/>
+      <text x="0" y="24" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#fde68a">FININT</text>
+    </g>
   </g>
-  <g transform="translate(110 70) scale(2.5)">
-    <circle cx="32" cy="32" r="19" fill="none" stroke="#ff7a1a" stroke-width="4"/>
-    <circle cx="32" cy="32" r="9" fill="none" stroke="#ff7a1a" stroke-width="3" opacity=".7"/>
-    <circle cx="32" cy="32" r="3.5" fill="#ffb066"/>
-    <path d="M32 6v12M32 46v12M6 32h12M46 32h12" stroke="#ff7a1a" stroke-width="4" stroke-linecap="round"/>
+
+  <g transform="translate(64 106) scale(2.35)">
+    <rect width="64" height="64" rx="15" fill="#0b0a0e" stroke="#ff8528" stroke-opacity=".42" stroke-width="1.3"/>
+    <circle cx="32" cy="32" r="22" fill="none" stroke="url(#amber)" stroke-width="2.2" stroke-dasharray="16 5"/>
+    <circle cx="32" cy="32" r="12" fill="none" stroke="#ff9f4d" stroke-width="1.6" opacity=".8"/>
+    <circle cx="32" cy="32" r="3.8" fill="#ffe0b2"/>
+    <path d="M32 5v9M32 50v9M5 32h9M50 32h9" stroke="url(#amber)" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M16 16l4 4M48 16l-4 4M16 48l4-4M48 48l-4-4" stroke="#ff8528" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"/>
   </g>
-  <text x="300" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="78" font-weight="800" fill="url(#txt)">OsintHunter</text>
-  <rect x="1100" y="22" width="76" height="30" rx="8" fill="#ff7a1a" fill-opacity=".16" stroke="#ff7a1a" stroke-opacity=".65" stroke-width="1.5"/>
-  <text x="1138" y="43" text-anchor="middle" font-family="Consolas, Menlo, monospace" font-size="17" font-weight="700" fill="#ffb066">v1.1</text>
-  <text x="304" y="196" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="25" fill="#e8d9c8">La herramienta OSINT definitiva &#183; grafo &#183; confianza &#183; informes</text>
-  <text x="304" y="234" font-family="Consolas, Menlo, monospace" font-size="18" fill="#ff7a1a" fill-opacity=".8">&gt; usuario &#183; email &#183; tel&#233;fono &#183; nombre &#183; dominio &#183; RUT_</text>
+
+  <text x="246" y="172" font-family="Bahnschrift, Segoe UI, Helvetica, Arial, sans-serif" font-size="78" font-weight="800" letter-spacing="1.5">
+    <tspan fill="url(#ivory)">OSINT</tspan><tspan fill="url(#amber)">HUNTER</tspan>
+  </text>
+  <text x="249" y="216" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="500" fill="#e8dfd6">
+    OSINT de Escritorio, Forense Digital, GEOINT y Grafo de Pruebas
+  </text>
+
+  <g transform="translate(248 240)" font-family="Consolas, Menlo, monospace" font-size="12.5" font-weight="600">
+    <rect x="0" y="0" width="128" height="28" rx="6" fill="#15131a" stroke="#ff8c38" stroke-opacity=".35"/>
+    <text x="64" y="18" text-anchor="middle" fill="#ffc88a">3.000+ SITIOS</text>
+
+    <rect x="138" y="0" width="144" height="28" rx="6" fill="#15131a" stroke="#f87171" stroke-opacity=".35"/>
+    <text x="210" y="18" text-anchor="middle" fill="#fecaca">ELA Y CLONADO</text>
+
+    <rect x="292" y="0" width="136" height="28" rx="6" fill="#15131a" stroke="#34d399" stroke-opacity=".35"/>
+    <text x="360" y="18" text-anchor="middle" fill="#a7f3d0">OSM · SUNCALC</text>
+
+    <rect x="438" y="0" width="136" height="28" rx="6" fill="#15131a" stroke="#fbbf24" stroke-opacity=".35"/>
+    <text x="506" y="18" text-anchor="middle" fill="#fde68a">ACH · FININT</text>
+  </g>
+
+  <rect x="56" y="302" width="1168" height="1" fill="#ff9436" fill-opacity=".14"/>
+  <text x="56" y="328" font-family="Consolas, Menlo, monospace" font-size="12" fill="#8b7f75">
+    100% LOCAL SQLITE + DUCKDB  ·  B&#211;VEDA AES-256-GCM  ·  IA OLLAMA + OCR  ·  SERVIDOR MCP Y CLI
+  </text>
+  <text x="1224" y="328" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="12" fill="#ff9436">
+    github.com/letox4/OsintHunter
+  </text>
 </svg>

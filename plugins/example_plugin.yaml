@@ -1,0 +1,12 @@
+name: npm_package_author
+title: NPM Package Lookup (YAML)
+description: Consulta pública en el registro de NPM para paquetes o usuarios.
+inputs:
+  - username
+url: "https://registry.npmjs.org/-/v1/search?text=maintainer:{value}&size=1"
+method: GET
+json_path: "total"
+extract:
+  "Paquetes NPM": "total"
+sources:
+  - "registry.npmjs.org"

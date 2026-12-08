@@ -18,12 +18,18 @@ echo Generando OsintHunter.exe (tarda un par de minutos)...
   --icon build\osinthunter.ico ^
   --add-data "web;web" ^
   --add-data "app\resources;app\resources" ^
+  --add-data "plugins;plugins" ^
   --collect-submodules uvicorn ^
   --collect-submodules dns ^
   --collect-submodules phonenumbers ^
   --collect-submodules pypdf ^
   --collect-submodules keyring ^
   --collect-submodules win32ctypes ^
+  --collect-all curl_cffi ^
+  --collect-submodules cryptography ^
+  --collect-submodules networkx ^
+  --collect-all duckdb ^
+  --collect-data certifi ^
   --hidden-import keyring.backends.Windows ^
   --copy-metadata keyring ^
   --collect-submodules app ^

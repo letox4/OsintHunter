@@ -20,6 +20,7 @@ ENTITY_TYPES: dict[str, dict] = {
     "asn": {"label": "ASN", "color": "#9575cd", "shape": "barrel", "input": False},
     "breach": {"label": "Filtración", "color": "#ef5350", "shape": "star", "input": False},
     "image": {"label": "Imagen", "color": "#4dd0e1", "shape": "rectangle", "input": False},
+    "document": {"label": "Documento", "color": "#ffab91", "shape": "rectangle", "input": False},
 }
 
 # Tipos que el pivotado automático (profundidad > 0) vuelve a investigar.

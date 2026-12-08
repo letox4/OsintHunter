@@ -340,12 +340,280 @@ async def c_xvideos(http, em):
     return (not d["result"]), {}
 
 
+async def _json_get_exists(http, url: str, params: dict, key: str, truthy_means_exists: bool = True):
+    try:
+        r = await http.get(url, params=params, bypass_cache=True)
+        d = _json(r)
+        if not isinstance(d, dict) or key not in d:
+            return None, {}
+        val = bool(d[key])
+        return (val if truthy_means_exists else not val), {}
+    except Exception:
+        return None, {}
+
+
+async def c_gitlab(http, em):
+    return await _json_get_exists(http, "https://gitlab.com/users/check_email", {"email": em}, "exists", True)
+
+
+async def c_gravatar(http, em):
+    import hashlib
+    h = hashlib.md5(em.strip().lower().encode()).hexdigest()
+    r = await http.get(f"https://en.gravatar.com/{h}.json", bypass_cache=True)
+    if r.status_code == 200:
+        return True, {"url": f"https://gravatar.com/{h}"}
+    if r.status_code == 404:
+        return False, {}
+    return None, {}
+
+
+async def c_firefox(http, em):
+    try:
+        r = await http.post("https://api.accounts.firefox.com/v1/account/status", json={"email": em})
+        d = _json(r)
+        if isinstance(d, dict) and "exists" in d:
+            return bool(d["exists"]), {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_imgur(http, em):
+    try:
+        r = await http.post("https://imgur.com/signin/ajax_email_available", data={"email": em})
+        d = _json(r)
+        if isinstance(d, dict) and "data" in d and isinstance(d["data"], dict) and "available" in d["data"]:
+            return (not d["data"]["available"]), {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_tumblr(http, em):
+    try:
+        r = await http.post("https://www.tumblr.com/svc/account/validate_email", json={"email": em})
+        if r.status_code == 422:
+            return True, {}
+        if r.status_code == 200:
+            return False, {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_patreon(http, em):
+    try:
+        r = await http.post("https://www.patreon.com/api/email/available", json={"email": em})
+        d = _json(r)
+        if isinstance(d, dict) and "available" in d:
+            return (not d["available"]), {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_strava(http, em):
+    return await _json_get_exists(http, "https://www.strava.com/athletes/email_unique", {"email": em}, "unique", False)
+
+
+async def c_zoho(http, em):
+    try:
+        r = await http.post("https://accounts.zoho.com/signin/v2/lookup/" + em, data={"mode": "primary", "servicename": "ZohoHome"})
+        d = _json(r)
+        if isinstance(d, dict) and "status_code" in d:
+            return d.get("status_code") == 201, {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_samsung(http, em):
+    try:
+        r = await http.post("https://account.samsung.com/accounts/v1/MBR/checkEmailId", json={"emailId": em})
+        d = _json(r)
+        if isinstance(d, dict) and "resultCode" in d:
+            return d["resultCode"] == "DUPLICATE", {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_quora(http, em):
+    try:
+        r = await http.post("https://www.quora.com/webnode2/server_call_POST", data={"json": f'{{"email":"{em}"}}'})
+        if r.status_code == 200 and "already" in r.text.lower():
+            return True, {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_wattpad(http, em):
+    r = await http.get("https://www.wattpad.com/api/v3/users/validate", params={"email": em}, bypass_cache=True)
+    if r.status_code == 400 and "taken" in r.text.lower():
+        return True, {}
+    if r.status_code == 200:
+        return False, {}
+    return None, {}
+
+
+async def c_venmo(http, em):
+    r = await http.get("https://api.venmo.com/v1/users", params={"query": em}, bypass_cache=True)
+    d = _json(r)
+    if isinstance(d, dict) and isinstance(d.get("data"), list):
+        return len(d["data"]) > 0, {}
+    return None, {}
+
+
+async def c_lastfm(http, em):
+    r = await http.get("https://www.last.fm/join/partial/validate", params={"email": em}, bypass_cache=True)
+    d = _json(r)
+    if isinstance(d, dict) and "email" in d:
+        return (not d["email"].get("valid", True)), {}
+    return None, {}
+
+
+async def c_archive(http, em):
+    try:
+        r = await http.post("https://archive.org/account/signup", data={"email": em, "action": "check_email"})
+        if "already" in r.text.lower():
+            return True, {}
+        if r.status_code == 200:
+            return False, {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_eventbrite(http, em):
+    try:
+        r = await http.post("https://www.eventbrite.com/api/v3/users/lookup/", json={"email": em})
+        d = _json(r)
+        if isinstance(d, dict) and "exists" in d:
+            return bool(d["exists"]), {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_hubspot(http, em):
+    r = await http.get("https://api.hubapi.com/login-verify/hub-user-info", params={"email": em}, bypass_cache=True)
+    if r.status_code == 200:
+        return True, {}
+    if r.status_code == 404:
+        return False, {}
+    return None, {}
+
+
+async def c_bitbucket(http, em):
+    r = await http.get("https://bitbucket.org/account/signup/check_email/", params={"email": em}, bypass_cache=True)
+    d = _json(r)
+    if isinstance(d, dict) and "available" in d:
+        return (not d["available"]), {}
+    return None, {}
+
+
+async def c_proton(http, em):
+    r = await http.get("https://account.proton.me/api/core/v4/users/available", params={"Name": em, "ParseDomain": 1}, bypass_cache=True)
+    if r.status_code == 409:
+        return True, {}
+    if r.status_code == 200:
+        return False, {}
+    return None, {}
+
+
+async def c_github_email(http, em):
+    r = await http.get("https://api.github.com/search/users", params={"q": f"{em} in:email"}, bypass_cache=True)
+    d = _json(r)
+    if isinstance(d, dict) and "total_count" in d:
+        items = d.get("items") or []
+        if d["total_count"] > 0 and items:
+            return True, {"url": items[0].get("html_url", "")}
+        return False, {}
+    return None, {}
+
+
+async def c_reddit_email(http, em):
+    r = await http.get("https://www.reddit.com/api/check_email.json", params={"email": em}, bypass_cache=True)
+    d = _json(r)
+    if isinstance(d, dict) and "available" in d:
+        return (not d["available"]), {}
+    return None, {}
+
+
+async def c_trello(http, em):
+    r = await http.get("https://trello.com/1/Members/email", params={"email": em}, bypass_cache=True)
+    if r.status_code == 200:
+        return True, {}
+    if r.status_code == 404:
+        return False, {}
+    return None, {}
+
+
+async def c_mailru(http, em):
+    try:
+        r = await http.post("https://account.mail.ru/api/v1/user/exists", data={"email": em})
+        d = _json(r)
+        if isinstance(d, dict) and isinstance(d.get("body"), dict) and "exists" in d["body"]:
+            return bool(d["body"]["exists"]), {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_rambler(http, em):
+    try:
+        r = await http.post("https://id.rambler.ru/jsonrpc", json={"method": "Rambler::Id::get_email_account_info", "params": [{"email": em}]})
+        d = _json(r)
+        if isinstance(d, dict) and "result" in d and isinstance(d["result"], dict):
+            return bool(d["result"].get("exists")), {}
+    except Exception:
+        pass
+    return None, {}
+
+
+async def c_flickr(http, em):
+    r = await http.get("https://www.flickr.com/services/rest/", params={"method": "flickr.people.findByEmail", "find_email": em, "format": "json", "nojsoncallback": 1}, bypass_cache=True)
+    d = _json(r)
+    if isinstance(d, dict) and d.get("stat") == "ok":
+        return True, {}
+    return None, {}
+
+
+async def c_pinterest(http, em):
+    r = await http.get("https://www.pinterest.com/resource/EmailExistsResource/get/", params={"data": json.dumps({"options": {"email": em}})}, bypass_cache=True)
+    d = _json(r)
+    if isinstance(d, dict) and isinstance(d.get("resource_response"), dict):
+        data = d["resource_response"].get("data")
+        if isinstance(data, bool):
+            return data, {}
+    return None, {}
+
+
+async def c_codecademy(http, em):
+    try:
+        r = await http.post("https://www.codecademy.com/register/validate_email", json={"email": em})
+        d = _json(r)
+        if isinstance(d, dict) and "valid" in d:
+            return (not d["valid"]), {}
+    except Exception:
+        pass
+    return None, {}
+
+
 EMAIL_CHECKS = {
     "X/Twitter": c_twitter, "WordPress.com": c_wordpress, "Duolingo": c_duolingo, "Chess.com": c_chesscom,
     "LastPass": c_lastpass, "Spotify": c_spotify, "Microsoft": c_microsoft,
     "Adobe": c_adobe, "Snapchat": c_snapchat, "Disney": c_disney, "Deezer": c_deezer, "Vrbo / Expedia": c_vrbo,
     "Freelancer": c_freelancer, "MyFitnessPal": c_myfitnesspal, "Kahoot!": c_kahoot, "BandLab": c_bandlab,
     "Any.do": c_anydo, "MeWe": c_mewe, "Plurk": c_plurk,
+    "GitLab": c_gitlab, "Gravatar": c_gravatar, "Firefox": c_firefox, "Imgur": c_imgur,
+    "Tumblr": c_tumblr, "Patreon": c_patreon, "Strava": c_strava, "Zoho": c_zoho,
+    "Samsung": c_samsung, "Quora": c_quora, "Wattpad": c_wattpad, "Venmo": c_venmo,
+    "Last.fm": c_lastfm, "Archive.org": c_archive, "Eventbrite": c_eventbrite, "HubSpot": c_hubspot,
+    "Bitbucket": c_bitbucket, "Proton": c_proton, "GitHub": c_github_email, "Reddit": c_reddit_email,
+    "Trello": c_trello, "Mail.ru": c_mailru, "Rambler": c_rambler, "Flickr": c_flickr,
+    "Pinterest": c_pinterest, "Codecademy": c_codecademy,
 }
 ADULT_EMAIL_CHECKS = {"XVideos": c_xvideos}
 
@@ -450,3 +718,118 @@ class HunterVerify(Module):
             if s.get("uri"):
                 ctx.add("url", s["uri"], {"Visto": s.get("last_seen_on"), "_links": [["Abrir", s["uri"]]]},
                         rel="publicado en", pivot=False)
+
+
+
+@register
+class PgpKeys(Module):
+    name = "pgp_keys"
+    title = "Llaves PGP públicas (OpenPGP)"
+    description = "Busca llaves PGP públicas asociadas al email en keys.openpgp.org."
+    inputs = ("email",)
+    sources = ("keys.openpgp.org",)
+
+    async def run(self, ctx):
+        from urllib.parse import quote
+        url = f"https://keys.openpgp.org/vks/v1/by-email/{quote(ctx.value)}"
+        r = await ctx.http.get(url)
+        if r.status_code == 200 and "BEGIN PGP PUBLIC KEY BLOCK" in r.text:
+            ctx.enrich({
+                "PGP": "Llave pública encontrada",
+                "_links": [["Descargar llave PGP", url]],
+            })
+            ctx.message = "Llave PGP pública encontrada"
+        elif r.status_code == 404:
+            ctx.message = "Sin llave PGP pública"
+        else:
+            ctx.message = f"OpenPGP respondió {r.status_code}"
+
+
+@register
+class HudsonRock(Module):
+    name = "hudsonrock"
+    title = "HudsonRock Infostealers"
+    description = "Consulta gratuita en Cavalier (HudsonRock) para detectar exposición en infostealers."
+    inputs = ("email",)
+    sources = ("HudsonRock Cavalier",)
+
+    async def run(self, ctx):
+        st, data = await ctx.get_json(
+            "https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-email",
+            params={"email": ctx.value},
+        )
+        if st != 200 or not isinstance(data, dict):
+            ctx.message = f"HudsonRock respondió {st}"
+            return
+        stealers = data.get("stealers") or []
+        if not stealers:
+            ctx.message = "Sin exposición detectada en infostealers"
+            return
+        ctx.enrich({
+            "Infostealers": len(stealers),
+            "Última infección": stealers[0].get("date_compromised") if isinstance(stealers[0], dict) else None,
+        })
+        for s in stealers[:5]:
+            if isinstance(s, dict):
+                ctx.add(
+                    "breach",
+                    f"Infostealer: {s.get('stealer_family') or s.get('operating_system') or 'Cavalier'}",
+                    {
+                        "Fecha": s.get("date_compromised"),
+                        "Equipo": s.get("computer_name"),
+                        "IP": s.get("ip"),
+                    },
+                    rel="comprometido en",
+                    pivot=False,
+                )
+        ctx.message = f"{len(stealers)} registros de infostealer"
+
+
+@register
+class EmailDnsAuth(Module):
+    name = "email_dns_auth"
+    title = "Autenticación DNS del dominio (SPF/DMARC/DKIM)"
+    description = "Inspecciona registros SPF, DMARC y selectores DKIM comunes del dominio del email."
+    inputs = ("email",)
+    sources = ("DNS TXT",)
+
+    async def run(self, ctx):
+        import dns.asyncresolver
+        domain = ctx.value.split("@")[-1].strip().lower()
+        res = dns.asyncresolver.Resolver()
+        res.lifetime = 5.0
+        spf = None
+        dmarc = None
+        dkim_found: list[str] = []
+
+        try:
+            ans = await res.resolve(domain, "TXT")
+            for rr in ans:
+                txt = "".join(p.decode("utf-8", "ignore") for p in rr.strings)
+                if txt.lower().startswith("v=spf1"):
+                    spf = txt
+        except Exception:
+            pass
+
+        try:
+            ans = await res.resolve(f"_dmarc.{domain}", "TXT")
+            for rr in ans:
+                txt = "".join(p.decode("utf-8", "ignore") for p in rr.strings)
+                if "v=dmarc1" in txt.lower():
+                    dmarc = txt
+        except Exception:
+            pass
+
+        for sel in ("default", "google", "selector1", "selector2", "k1", "s1"):
+            try:
+                await res.resolve(f"{sel}._domainkey.{domain}", "TXT")
+                dkim_found.append(sel)
+            except Exception:
+                pass
+
+        ctx.enrich({
+            "SPF": spf or "No encontrado",
+            "DMARC": dmarc or "No encontrado",
+            "DKIM selectores": ", ".join(dkim_found) if dkim_found else "Ninguno común",
+        })
+        ctx.message = f"SPF: {'sí' if spf else 'no'} · DMARC: {'sí' if dmarc else 'no'} · DKIM: {len(dkim_found)}"

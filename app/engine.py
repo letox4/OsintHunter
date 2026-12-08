@@ -10,21 +10,41 @@ from .config import API_KEYS, settings
 from .db import db
 from .models import AUTO_PIVOT_TYPES
 from .modules import REGISTRY, Module, Skip
+from .net import SmartClient
 
 log = logging.getLogger("osint")
 
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-)
+PRESETS: dict[str, dict] = {
+    "fast": {"label": "Rápido", "include_deep": False, "use_maigret": False},
+    "standard": {"label": "Estándar", "include_deep": False, "use_maigret": False},
+    "deep": {"label": "A fondo (3000+ sitios)", "include_deep": True, "use_maigret": True},
+    "infra": {
+        "label": "Infraestructura",
+        "include_deep": True,
+        "modules": [
+            "dns_records", "whois_rdap", "ssl_cert", "crtsh", "subdomains",
+            "ip_geo", "ip_bgp", "domain_deep_free", "wayback_cdx", "shodan_ip",
+            "virustotal_domain", "urlscan_domain", "abuseipdb",
+        ],
+    },
+    "chile": {
+        "label": "Chile",
+        "include_deep": True,
+        "modules": [
+            "rut_chile", "chile_extra", "latam_ids", "phone_lookup",
+            "domain_deep_free", "dns_records", "whois_rdap",
+        ],
+    },
+    "crypto": {
+        "label": "Cripto",
+        "include_deep": True,
+        "modules": ["crypto_balance", "crypto_hops", "ahmia_onion"],
+    },
+}
 
 
-def make_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        timeout=httpx.Timeout(20.0, connect=10.0),
-        follow_redirects=True,
-        headers={"User-Agent": USER_AGENT, "Accept-Language": "es-ES,es;q=0.9,en;q=0.8"},
-        limits=httpx.Limits(max_connections=80, max_keepalive_connections=40),
-    )
+def make_client() -> SmartClient:
+    return SmartClient()
 
 
 class Job:
@@ -150,6 +170,10 @@ class Context:
             data = None
         return r.status_code, data
 
+    async def get_stealth(self, url: str, **kw):
+        """GET usando curl_cffi (impersonate Chrome) con fallback a httpx."""
+        return await self.http.fetch_stealth(url, **kw)
+
 
 class Engine:
     def __init__(self):
@@ -173,8 +197,21 @@ class Engine:
             self.jobs.pop(jid, None)
         return job
 
-    def start_scan(self, case_id: int, entity_id: str, modules: list[str] | None, depth: int) -> Job:
+    def start_scan(
+        self,
+        case_id: int,
+        entity_id: str,
+        modules: list[str] | None,
+        depth: int,
+        preset: str | None = None,
+    ) -> Job:
+        p = (preset or "").strip().lower()
+        if p in PRESETS and not modules:
+            spec = PRESETS[p]
+            if "modules" in spec:
+                modules = list(spec["modules"])
         job = self._new_job(case_id)
+        job.preset = p or None  # type: ignore[attr-defined]
         job.task = asyncio.create_task(self._scan(job, entity_id, modules, max(0, min(depth, 3))))
         return job
 

@@ -342,6 +342,8 @@ function renderLegend() {
     .sort((a, b) => b[1] - a[1])
     .map(([t, n]) => `<span class="chip ${S.hidden.has(t) ? "off" : ""}" data-type="${esc(t)}"><span class="dot" style="background:${typeInfo(t).color}"></span><span>${esc(typeInfo(t).label)}</span> ${n}</span>`)
     .join("");
+  const gs = $("#graphStats");
+  if (gs) gs.textContent = S.entities.size ? `${S.entities.size} nodos · ${S.edges.length} conexiones` : "";
   renderEmptyState();
 }
 const renderLegendSoon = debounce(renderLegend, 200);
@@ -535,19 +537,21 @@ $("#imageInput").addEventListener("change", async (ev) => {
   ev.target.value = "";
   if (!file) return;
   try {
-    await ensureCase("Imagen " + file.name);
+    await ensureCase("Archivo " + file.name);
     const fd = new FormData();
     fd.append("file", file);
-    const { entity } = await api(`/api/cases/${S.caseId}/image`, { method: "POST", body: fd });
+    const res = await api(`/api/cases/${S.caseId}/upload`, { method: "POST", body: fd });
     await openCase(S.caseId);
-    select(entity.id);
-    toast("Imagen analizada");
+    const eid = res?.result?.entity_id || res?.entity_id;
+    if (eid) select(eid);
+    toast(`Archivo «${file.name}» analizado e incorporado al caso`, { type: "ok" });
   } catch (e) { toast(e.message, true); }
 });
 
 // ---------------------------------------------------------------- escaneos en vivo
 async function startScan(eid, modules, depth) {
-  const { job_id } = await api(`/api/cases/${S.caseId}/scan`, { method: "POST", body: { entity_id: eid, modules, depth } });
+  const preset = modules ? null : ($("#presetSelect")?.value || "standard");
+  const { job_id } = await api(`/api/cases/${S.caseId}/scan`, { method: "POST", body: { entity_id: eid, modules, depth, preset } });
   followJob(job_id);
 }
 
@@ -747,7 +751,21 @@ const REVERSE_SEARCH = [
   ["Google Lens", "https://lens.google.com/uploadbyurl?url="],
   ["Yandex Imágenes (el mejor para caras)", "https://yandex.com/images/search?rpt=imageview&url="],
   ["Bing Visual Search", "https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:"],
-  ["TinEye", "https://tineye.com/search?url="],
+  ["TinEye (coincidencias exactas)", "https://tineye.com/search?url="],
+  ["SauceNAO (avatares / arte / redes)", "https://saucenao.com/search.php?url="],
+  ["IQDB (ilustraciones / avatares)", "https://iqdb.org/?url="],
+  ["KarmaDecay (Reddit)", "https://karmadecay.com/search?q="],
+  ["Baidu ShiTu", "https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&image="],
+];
+const REVERSE_SEARCH_LOCAL = [
+  ["Google Lens (subir / Ctrl+V)", "https://lens.google.com/"],
+  ["Yandex Imágenes (subir / Ctrl+V)", "https://yandex.com/images/"],
+  ["Bing Visual Search (subir / Ctrl+V)", "https://www.bing.com/visualsearch"],
+  ["TinEye (subir)", "https://tineye.com/"],
+  ["SauceNAO (subir)", "https://saucenao.com/"],
+  ["IQDB (subir)", "https://iqdb.org/"],
+  ["PimEyes (rostros — manual)", "https://pimeyes.com/en"],
+  ["Baidu ShiTu (subir)", "https://image.baidu.com/"],
 ];
 
 function renderDorks(dorks) {
@@ -842,7 +860,18 @@ function renderDetails() {
         ${a["IA: modelo"] ? `<div class="muted small" style="margin-top:4px">Modelo: ${esc(a["IA: modelo"])}</div>` : ""}</div>` : ""}
     </details>` : "";
   const aiSummary = "";
-  const reverse = avatar ? REVERSE_SEARCH.map(([name, base]) => link(base + encodeURIComponent(avatar), name)).join("") : "";
+  const isLocalImg = avatar && avatar.startsWith("/api/");
+  const reverse = avatar ? (
+    (isLocalImg
+      ? `<div class="muted small" style="margin-bottom:4px">Imagen local: pulsa <b>Copiar imagen</b> y pégala con <b>Ctrl+V</b> en cualquier motor:</div>
+         <button type="button" class="ghost small" id="copyImgBtn" data-imgurl="${esc(avatar)}" style="margin-bottom:6px">📋 Copiar imagen al portapapeles</button>
+         <div class="linklist">${REVERSE_SEARCH_LOCAL.map(([name, u]) => link(u, name)).join("")}</div>`
+      : `<div class="linklist">${REVERSE_SEARCH.map(([name, base]) => link(base + encodeURIComponent(avatar), name)).join("")}</div>`)
+    + `<div style="margin-top:8px">
+         <textarea id="revHitsInput" rows="2" placeholder="Pega URLs encontradas en Lens/Yandex/TinEye (una por línea)…" style="width:100%;font-size:12px"></textarea>
+         <button type="button" class="ghost small" id="revHitsAddBtn" data-eid="${esc(ent.id)}" style="margin-top:4px">+ Añadir hallazgos al grafo</button>
+       </div>`
+  ) : "";
   const links = [...(a._links || [])];
   if (ent.type === "url" || ent.type === "account") links.unshift(["Abrir", ent.value]);
   if (a._lat != null && a._lon != null) links.push(["Ver en Google Maps", `https://www.google.com/maps?q=${a._lat},${a._lon}`]);
@@ -884,7 +913,7 @@ function renderDetails() {
       <div class="muted small" style="margin:4px 0">Estos sitios bloquean a los programas, pero no a tu navegador. Ábrelos y marca si el perfil existe.</div>
       <div class="variant-btns"><button class="ghost small" data-mcheck="*" data-exists="0">Descartar toda la lista</button></div>
       ${manual.map(([site, url]) => `<div class="manual-check">${link(url, site)}
-        <span class="variant-btns"><button class="ghost small" data-mcheck="${esc(site)}" data-exists="1">Existe</button><button class="ghost small" data-mcheck="${esc(site)}" data-exists="0">No existe</button></span></div>`).join("")}
+        <span class="variant-btns"><button class="ghost small" data-mcheck="${esc(site)}" data-exists="1">Existe</button><button class="ghost small" data-mcheck="${esc(site)}" data-exists="0">No existe</button><button class="ghost small" data-ignore-site="${esc(site)}" title="No volver a consultar ni mostrar este sitio en futuros escaneos">Silenciar</button></span></div>`).join("")}
     </details></div>` : "";
   const fam = ent.type === "username" ? aliasFamilies().find((f) => f.ids.includes(ent.id)) : null;
   const famBox = fam ? `<div class="section"><h4>Familia de alias «${esc(fam.root)}» (${fam.ids.length})</h4>
@@ -1055,6 +1084,16 @@ $("#details").addEventListener("click", async (ev) => {
     for (const u of users) { try { await startScan(u.id, [deepAll], 0); } catch (e) { toast(e.message, true); } }
     toast(`Reintentando en ${users.length} usuarios`);
     return renderDetails();
+  }
+  const ign = ev.target.closest("[data-ignore-site]");
+  if (ign) {
+    const site = ign.dataset.ignoreSite;
+    await api("/api/sites/ignore", { method: "POST", body: { site } });
+    const res = await api(`/api/cases/${S.caseId}/manual-check/${encodeURIComponent(ent.id)}`,
+      { method: "POST", body: { site, exists: false } });
+    for (const e2 of res.entities) upsertNode(e2, ent.id);
+    renderDetails();
+    return toast(`${site} silenciado permanentemente`);
   }
   const mcheck = ev.target.closest("[data-mcheck]");
   if (mcheck) {
@@ -2034,16 +2073,23 @@ $("#importFile").addEventListener("change", async (ev) => {
 });
 
 // ---------------------------------------------------------------- ajustes
+const BOOL_SETTINGS = [
+  "sherlock_db", "include_nsfw", "use_wmn", "use_maigret", "use_tor", "use_curl_cffi",
+  "enable_ocr", "enable_whisper", "enable_clip_photos", "enable_face_match",
+  "enable_playwright", "playwright_profile", "alert_windows_toast",
+];
+const STR_SETTINGS = [
+  "default_region", "ai_base_url", "ai_model", "http_proxy", "tor_proxy",
+  "whisper_model", "alert_discord_webhook", "alert_telegram_token", "alert_telegram_chat_id",
+];
+const NUM_SETTINGS = ["username_timeout", "max_pivot_entities", "http_cache_ttl", "domain_rate_limit"];
+
 async function openSettings() {
   const s = await api("/api/settings");
   const f = $("#settingsForm");
-  f.default_region.value = s.default_region || "";
-  f.username_timeout.value = s.username_timeout;
-  f.max_pivot_entities.value = s.max_pivot_entities;
-  f.sherlock_db.checked = !!s.sherlock_db;
-  f.include_nsfw.checked = !!s.include_nsfw;
-  f.ai_base_url.value = s.ai_base_url || "";
-  f.ai_model.value = s.ai_model || "";
+  for (const k of STR_SETTINGS) if (f[k]) f[k].value = s[k] ?? "";
+  for (const k of NUM_SETTINGS) if (f[k]) f[k].value = s[k] ?? "";
+  for (const k of BOOL_SETTINGS) if (f[k]) f[k].checked = !!s[k];
   syncAiPreset();
   $("#keysList").innerHTML = Object.entries(s.api_keys).map(([k, v]) => `
     <div class="key-row">
@@ -2087,19 +2133,15 @@ $("#saveSettingsBtn").addEventListener("click", async (ev) => {
     else if (i.dataset.clearIt) api_keys[i.dataset.key] = "";
   });
   try {
-    await api("/api/settings", { method: "PUT", body: {
-      default_region: f.default_region.value.trim().toUpperCase(),
-      username_timeout: Number(f.username_timeout.value) || 15,
-      max_pivot_entities: Number(f.max_pivot_entities.value) || 25,
-      sherlock_db: f.sherlock_db.checked,
-      include_nsfw: f.include_nsfw.checked,
-      ai_base_url: f.ai_base_url.value.trim(),
-      ai_model: f.ai_model.value.trim(),
-      api_keys,
-    } });
+    const payload = { api_keys };
+    for (const k of STR_SETTINGS) if (f[k]) payload[k] = k === "default_region" ? f[k].value.trim().toUpperCase() : f[k].value.trim();
+    for (const k of NUM_SETTINGS) if (f[k] && f[k].value !== "") payload[k] = Number(f[k].value);
+    for (const k of BOOL_SETTINGS) if (f[k]) payload[k] = !!f[k].checked;
+    await api("/api/settings", { method: "PUT", body: payload });
     await loadMeta();
+    window.OSINT?.refreshLeds?.();
     $("#settingsDlg").close();
-    toast("Ajustes guardados");
+    toast("Ajustes guardados", { type: "ok" });
   } catch (e) {
     toast(e.message, true);
   } finally {
@@ -2112,6 +2154,11 @@ let cmdItems = [];
 let cmdIndex = 0;
 
 function switchTab(tabName) {
+  S.tab = tabName;
+  if (window.OSINT?.switchView) {
+    window.OSINT.switchView(tabName);
+    return;
+  }
   const btn = document.querySelector(`.tab[data-tab="${tabName}"]`);
   if (btn) btn.click();
 }
@@ -2152,10 +2199,20 @@ function buildCommandItems(query) {
   // Comandos estáticos
   const staticCmds = [
     { label: "Vista: Grafo", cat: "Vista", kbd: "1", run: () => switchTab("graph") },
-    { label: "Vista: Lista", cat: "Vista", kbd: "2", run: () => switchTab("list") },
-    { label: "Vista: Mapa", cat: "Vista", kbd: "3", run: () => switchTab("map") },
-    { label: "Vista: Cronología", cat: "Vista", kbd: "4", run: () => switchTab("timeline") },
-    { label: "Vista: Notas", cat: "Vista", kbd: "5", run: () => switchTab("notes") },
+    { label: "Vista: Datos / Entidades", cat: "Vista", kbd: "2", run: () => switchTab("list") },
+    { label: "Vista: Mapa y Cronología", cat: "Vista", kbd: "3", run: () => switchTab("map") },
+    { label: "Vista: Buscador Global e Imágenes", cat: "Vista", kbd: "4", run: () => switchTab("global") },
+    { label: "Vista: Laboratorio Forense & GEOINT", cat: "Vista", kbd: "5", run: () => switchTab("lab") },
+    { label: "Vista: Copiloto y Chat IA", cat: "Vista", kbd: "6", run: () => switchTab("ai") },
+    { label: "Lab: Forense de Imágenes (ELA / Clonado)", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("img"); } },
+    { label: "Lab: Dossier de Cadenas de Prueba", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("dossier"); } },
+    { label: "Lab: Decodificar IDs / Timestamps / UUIDv1", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("ids"); } },
+    { label: "Lab: GEOINT (OSM / SunCalc / Clima)", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("geoint"); } },
+    { label: "Lab: Documentos (PDF / Diff / Estilometría)", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("doc"); } },
+    { label: "Lab: Matriz ACH & Flujos FININT", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("intel"); } },
+    { label: "Lab: Vigía, Bóveda Cifrada y Reglas OPSEC", cat: "Laboratorio", run: () => { switchTab("lab"); window.OSINT?.renderLab?.("opsec"); } },
+    { label: "Comparar dos cuentas lado a lado", cat: "Análisis", run: () => switchTab("compare") },
+    { label: "Notas del caso", cat: "Caso", run: () => switchTab("notes") },
     { label: "Nuevo caso", cat: "Caso", run: () => $("#newCaseBtn").click() },
     { label: "Importar caso JSON", cat: "Caso", run: () => $("#importBtn").click() },
     { label: "Exportar caso (JSON)", cat: "Exportar", run: () => $("#exportBtn").click() },
@@ -2269,14 +2326,64 @@ document.addEventListener("keydown", (ev) => {
   } else if (ev.key.toLowerCase() === "f" && S.tab === "graph" && cy) {
     ev.preventDefault();
     cy.fit(undefined, 40);
-  } else if (["1", "2", "3", "4", "5"].includes(ev.key)) {
-    const tabs = ["graph", "list", "map", "timeline", "notes"];
+  } else if (["1", "2", "3", "4", "5", "6"].includes(ev.key)) {
+    const tabs = ["graph", "list", "map", "global", "lab", "ai"];
     switchTab(tabs[Number(ev.key) - 1]);
   } else if (ev.key === "Escape" && S.tab === "graph" && cy) {
     select(null);
     updateSelBar();
   }
 });
+
+let fovLayer = null;
+function drawFovCone(lat, lon, bearingDeg, fovDeg, distM) {
+  if (window.OSINT?.switchView) window.OSINT.switchView("map");
+  renderMap();
+  if (!map || typeof L === "undefined") return;
+  $("#mapEmpty")?.classList.add("hidden");
+  if (!fovLayer) fovLayer = L.featureGroup().addTo(map);
+  fovLayer.clearLayers();
+  const pts = [[lat, lon]];
+  const R = 6371000;
+  const lat1 = (lat * Math.PI) / 180;
+  const lon1 = (lon * Math.PI) / 180;
+  const half = fovDeg / 2;
+  const steps = 20;
+  for (let i = 0; i <= steps; i++) {
+    const brng = ((bearingDeg - half + (fovDeg * i) / steps) * Math.PI) / 180;
+    const dr = distM / R;
+    const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dr) + Math.cos(lat1) * Math.sin(dr) * Math.cos(brng));
+    const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(dr) * Math.cos(lat1), Math.cos(dr) - Math.sin(lat1) * Math.sin(lat2));
+    pts.push([(lat2 * 180) / Math.PI, (lon2 * 180) / Math.PI]);
+  }
+  pts.push([lat, lon]);
+  const poly = L.polygon(pts, { color: "#ff7a1a", weight: 2.5, fillColor: "#ff7a1a", fillOpacity: 0.28 }).addTo(fovLayer);
+  L.circleMarker([lat, lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#ff7a1a", fillOpacity: 1 })
+    .bindPopup(`<b>Cámara FOV</b><br>Rumbo ${bearingDeg}° · Apertura ${fovDeg}° · ${distM} m`)
+    .addTo(fovLayer)
+    .openPopup();
+  setTimeout(() => {
+    $("#mapEmpty")?.classList.add("hidden");
+    map.invalidateSize();
+    map.fitBounds(poly.getBounds().pad(0.35), { maxZoom: 15 });
+  }, 160);
+}
+function resizeCanvas(view) {
+  S.tab = view;
+  setTimeout(() => {
+    if (view === "graph" && cy) {
+      cy.resize();
+    } else if (view === "map") {
+      renderMap();
+      if (map) map.invalidateSize();
+    } else if (view === "timeline") {
+      renderTimeline();
+    } else if (view === "list") {
+      renderList();
+    }
+  }, 40);
+}
+window.OSINT = Object.assign(window.OSINT || {}, { drawFovCone, resizeCanvas, openCase, startScan });
 
 // ---------------------------------------------------------------- arranque
 async function loadMeta() {

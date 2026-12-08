@@ -872,14 +872,104 @@ WAF_MARKERS = (
     "_cf_chl_opt",
     "cf-browser-verification",
 )
-_sites_cache: tuple[float, dict] | None = None
+_sites_cache: dict[tuple[bool, bool], tuple[float, dict]] = {}
+
+WMN_URL = "https://raw.githubusercontent.com/WebBreacher/WhatsMyName/main/wmn-data.json"
+MAIGRET_URL = "https://raw.githubusercontent.com/soxoj/maigret/main/maigret/resources/data.json"
 
 
-async def load_sites(http: httpx.AsyncClient) -> dict:
-    global _sites_cache
-    if _sites_cache and time.time() - _sites_cache[0] < 3600:
-        return _sites_cache[1]
+def _site_domain(url: str) -> str:
+    try:
+        from urllib.parse import urlparse
+        h = (urlparse(url).hostname or "").lower()
+        return h[4:] if h.startswith("www.") else h
+    except Exception:
+        return ""
+
+
+def _load_broken_sites() -> set[str]:
+    p = DATA_DIR / "broken_sites.json"
+    if not p.exists():
+        return set()
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return {str(x) for x in data}
+        if isinstance(data, dict):
+            return {str(k) for k in data.get("broken", [])}
+    except Exception:
+        pass
+    return set()
+
+
+def _convert_wmn_site(entry: dict) -> tuple[str, dict] | None:
+    name = (entry.get("name") or "").strip()
+    uri = (entry.get("uri_check") or "").strip()
+    if not name or not uri or "{account}" not in uri:
+        return None
+    url = uri.replace("{account}", "{}")
+    e_str = entry.get("e_string")
+    m_str = entry.get("m_string")
+    e_code = entry.get("e_code")
+    m_code = entry.get("m_code")
+    site: dict = {"url": url, "urlMain": uri.split("{account}")[0]}
+    if entry.get("cat") == "nsfw":
+        site["isNSFW"] = True
+    if m_str:
+        site["errorType"] = "message"
+        site["errorMsg"] = m_str
+    elif m_code and m_code != e_code:
+        site["errorType"] = "status_code"
+        site["errorCode"] = m_code
+    elif e_str:
+        site["errorType"] = "message"
+        site["errorMsg"] = e_str
+    else:
+        site["errorType"] = "status_code"
+    return name, site
+
+
+def _convert_maigret_site(name: str, entry: dict) -> dict | None:
+    url = (entry.get("url") or "").strip()
+    if not url or "{username}" not in url and "{}" not in url:
+        return None
+    url = url.replace("{username}", "{}")
+    probe = (entry.get("urlProbe") or "").replace("{username}", "{}")
+    site: dict = {"url": url}
+    if probe:
+        site["urlProbe"] = probe
+    if entry.get("regexCheck"):
+        site["regexCheck"] = entry["regexCheck"]
+    if "nsfw" in [str(t).lower() for t in (entry.get("tags") or [])]:
+        site["isNSFW"] = True
+    ct = entry.get("checkType")
+    if ct == "message" and entry.get("absenceStrs"):
+        site["errorType"] = "message"
+        site["errorMsg"] = entry["absenceStrs"]
+    else:
+        site["errorType"] = "status_code"
+    return site
+
+
+async def load_sites(http: httpx.AsyncClient, include_maigret: bool | None = None) -> dict:
+    use_wmn = bool(settings.get("use_wmn", True))
+    use_maigret = bool(settings.get("use_maigret", False)) if include_maigret is None else bool(include_maigret)
+    cache_key = (use_wmn, use_maigret)
+    cached = _sites_cache.get(cache_key)
+    if cached and time.time() - cached[0] < 3600:
+        return cached[1]
+
     sites: dict = {}
+    seen_domains: set[str] = set()
+
+    def _add_site(name: str, spec: dict, dedup_domain: bool = False) -> None:
+        dom = _site_domain(spec.get("url", ""))
+        if dedup_domain and dom and dom in seen_domains:
+            return
+        sites[name] = spec
+        if dom:
+            seen_domains.add(dom)
+
     if settings.get("sherlock_db", True):
         cache = DATA_DIR / "sherlock.json"
         stale = not cache.exists() or time.time() - cache.stat().st_mtime > 7 * 86400
@@ -893,12 +983,88 @@ async def load_sites(http: httpx.AsyncClient) -> dict:
         if cache.exists():
             try:
                 data = json.loads(cache.read_text(encoding="utf-8"))
-                sites.update({k: v for k, v in data.items() if not k.startswith("$") and isinstance(v, dict) and "url" in v})
+                for k, v in data.items():
+                    if not k.startswith("$") and isinstance(v, dict) and "url" in v:
+                        _add_site(k, v)
             except ValueError:
                 pass
-    sites.update(json.loads((RESOURCES_DIR / "sites.json").read_text(encoding="utf-8")))
-    _sites_cache = (time.time(), sites)
+
+    if use_wmn:
+        wmn_cache = DATA_DIR / "wmn.json"
+        stale = not wmn_cache.exists() or time.time() - wmn_cache.stat().st_mtime > 7 * 86400
+        if stale:
+            try:
+                r = await http.get(WMN_URL, timeout=30)
+                if r.status_code == 200 and isinstance(r.json(), dict):
+                    wmn_cache.write_text(r.text, encoding="utf-8")
+            except (httpx.HTTPError, ValueError):
+                pass
+        if wmn_cache.exists():
+            try:
+                wmn_data = json.loads(wmn_cache.read_text(encoding="utf-8"))
+                for entry in wmn_data.get("sites", []):
+                    conv = _convert_wmn_site(entry)
+                    if conv:
+                        _add_site(conv[0], conv[1], dedup_domain=True)
+            except ValueError:
+                pass
+
+    if use_maigret:
+        m_cache = DATA_DIR / "maigret.json"
+        stale = not m_cache.exists() or time.time() - m_cache.stat().st_mtime > 7 * 86400
+        if stale:
+            try:
+                r = await http.get(MAIGRET_URL, timeout=45)
+                if r.status_code == 200 and isinstance(r.json(), dict):
+                    m_cache.write_text(r.text, encoding="utf-8")
+            except (httpx.HTTPError, ValueError):
+                pass
+        if m_cache.exists():
+            try:
+                m_data = json.loads(m_cache.read_text(encoding="utf-8"))
+                raw_sites = m_data.get("sites", m_data) if isinstance(m_data, dict) else {}
+                for k, v in raw_sites.items():
+                    if isinstance(v, dict):
+                        conv = _convert_maigret_site(k, v)
+                        if conv:
+                            _add_site(k, conv, dedup_domain=True)
+            except ValueError:
+                pass
+
+    for k, v in json.loads((RESOURCES_DIR / "sites.json").read_text(encoding="utf-8")).items():
+        _add_site(k, v)
+
+    broken = _load_broken_sites() | _load_ignored_sites()
+    if broken:
+        for b in broken:
+            sites.pop(b, None)
+
+    _sites_cache[cache_key] = (time.time(), sites)
     return sites
+
+
+def _ignored_sites_path():
+    return DATA_DIR / "ignored_sites.json"
+
+
+def _load_ignored_sites() -> set[str]:
+    p = _ignored_sites_path()
+    if not p.exists():
+        return set()
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return set(data) if isinstance(data, list) else set()
+    except (OSError, ValueError):
+        return set()
+
+
+def ignore_site(name: str) -> list[str]:
+    cur = _load_ignored_sites()
+    if name and name != "*":
+        cur.add(name)
+        _ignored_sites_path().write_text(json.dumps(sorted(cur), indent=2, ensure_ascii=False), encoding="utf-8")
+        _sites_cache.clear()
+    return sorted(cur)
 
 
 def _as_list(x):
@@ -907,7 +1073,24 @@ def _as_list(x):
     return x if isinstance(x, list) else [x]
 
 
-async def check_site(http: httpx.AsyncClient, site: dict, username: str, timeout: float) -> str:
+def _eval_site_response(site: dict, types: list, status_code: int, text: str) -> str:
+    if status_code == 429 or any(m in text for m in WAF_MARKERS):
+        return "blocked"
+    for t in types:
+        if t == "message":
+            if any(m and m in text for m in _as_list(site.get("errorMsg"))):
+                return "missing"
+        elif t == "status_code":
+            codes = _as_list(site.get("errorCode"))
+            if status_code in codes or not 200 <= status_code < 300:
+                return "missing"
+        elif t == "response_url":
+            if not 200 <= status_code < 300:
+                return "missing"
+    return "found"
+
+
+async def check_site(http: httpx.AsyncClient, site: dict, username: str, timeout: float, stealth_session=None) -> str:
     rx = site.get("regexCheck")
     if rx:
         try:
@@ -921,28 +1104,29 @@ async def check_site(http: httpx.AsyncClient, site: dict, username: str, timeout
         payload = json.loads(json.dumps(payload).replace("{}", username))
     types = _as_list(site.get("errorType"))
     method = (site.get("request_method") or "GET").upper()
+    follow = "response_url" not in types
+    headers = site.get("headers") or None
+    res = "error"
     try:
         r = await http.request(
-            method, probe, json=payload, headers=site.get("headers") or None, timeout=timeout,
-            follow_redirects="response_url" not in types,
+            method, probe, json=payload, headers=headers, timeout=timeout, follow_redirects=follow,
         )
+        text = r.text if len(r.content) < 3_000_000 else r.text[:3_000_000]
+        res = _eval_site_response(site, types, r.status_code, text)
     except (httpx.HTTPError, ValueError):
-        return "error"
-    text = r.text if len(r.content) < 3_000_000 else r.text[:3_000_000]
-    if r.status_code == 429 or any(m in text for m in WAF_MARKERS):
-        return "blocked"
-    for t in types:
-        if t == "message":
-            if any(m and m in text for m in _as_list(site.get("errorMsg"))):
-                return "missing"
-        elif t == "status_code":
-            codes = _as_list(site.get("errorCode"))
-            if r.status_code in codes or not 200 <= r.status_code < 300:
-                return "missing"
-        elif t == "response_url":
-            if not 200 <= r.status_code < 300:
-                return "missing"
-    return "found"
+        res = "error"
+
+    # Si httpx fue bloqueado por firma TLS/WAF, reintenta con huella TLS de Chrome (curl_cffi)
+    if res == "blocked" and stealth_session is not None and method in ("GET", "POST", "HEAD"):
+        try:
+            r2 = await stealth_session.request(
+                method, probe, json=payload, headers=headers, timeout=timeout, allow_redirects=follow,
+            )
+            txt2 = r2.text if len(r2.content) < 3_000_000 else r2.text[:3_000_000]
+            res = _eval_site_response(site, types, r2.status_code, txt2)
+        except Exception:
+            pass
+    return res
 
 
 def _random_username(site: dict) -> str | None:
@@ -966,19 +1150,27 @@ def sweep_targets(sites: dict) -> dict:
 
 
 async def sweep_sites(ctx, sites: dict, u: str, concurrency: int, timeout: float, pause: float = 0) -> dict:
-    """Comprueba el usuario en cada sitio; lo que no se pudo comprobar queda en stats["pending"] (sitio → URL)."""
+    """Comprueba el usuario en cada sitio; lo realmente bloqueado queda en stats["pending"] (sitio → URL)."""
     sem = asyncio.Semaphore(concurrency)
     stats = {"found": 0, "blocked": 0, "error": 0, "false_positive": 0, "pending": {}}
+
+    stealth = None
+    if settings.get("use_curl_cffi", True):
+        try:
+            from curl_cffi.requests import AsyncSession
+            stealth = AsyncSession(impersonate="chrome", max_clients=24)
+        except Exception:
+            stealth = None
 
     async def one(name, site):
         async with sem:
             if pause:
                 await asyncio.sleep(pause)
-            res = await check_site(ctx.http, site, u, timeout)
+            res = await check_site(ctx.http, site, u, timeout, stealth_session=stealth)
             url = site["url"].replace("{}", u)
             if res == "found":
                 fake = _random_username(site)
-                if fake and await check_site(ctx.http, site, fake, timeout) == "found":
+                if fake and await check_site(ctx.http, site, fake, timeout, stealth_session=stealth) == "found":
                     stats["false_positive"] += 1
                     return
                 stats["found"] += 1
@@ -988,11 +1180,20 @@ async def sweep_sites(ctx, sites: dict, u: str, concurrency: int, timeout: float
                      "Verificación": "Existe (comprobado contra usuario inventado)"},
                     rel="cuenta", pivot=False,
                 )
-            elif res in ("blocked", "error"):
-                stats[res] += 1
+            elif res == "blocked":
+                stats["blocked"] += 1
                 stats["pending"][name] = url
+            elif res == "error":
+                stats["error"] += 1
 
-    await asyncio.gather(*(one(n, s) for n, s in sites.items()))
+    try:
+        await asyncio.gather(*(one(n, s) for n, s in sites.items()))
+    finally:
+        if stealth is not None:
+            try:
+                await stealth.close()
+            except Exception:
+                pass
     return stats
 
 
@@ -1009,7 +1210,8 @@ class UsernameSweep(Module):
         u = ctx.value
         if not re.match(r"^[\w.\-]{2,40}$", u, re.UNICODE):
             raise Skip("El usuario contiene caracteres que las webs no aceptan")
-        selected = sweep_targets(await load_sites(ctx.http))
+        include_maigret = True if getattr(ctx.job, "preset", None) == "deep" else None
+        selected = sweep_targets(await load_sites(ctx.http, include_maigret=include_maigret))
         stats = await sweep_sites(ctx, selected, u, 48, float(settings.get("username_timeout", 15)))
         ctx.enrich({"_bloq_sitios": stats["pending"]}, replace=True)
         ctx.message = (
