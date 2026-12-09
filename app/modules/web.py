@@ -3,8 +3,8 @@ import time
 from urllib.parse import urlparse
 
 from ..util import parse_page
-from .base import Module, register
-from .domain import add_page
+from .base import Module, Skip, register
+from .domain import add_page, is_public_ip
 
 SHORTENERS = {"bit.ly", "t.co", "tinyurl.com", "goo.gl", "ow.ly", "is.gd", "buff.ly", "cutt.ly", "rebrand.ly",
               "shorturl.at", "tiny.cc", "rb.gy", "lnkd.in", "s.id", "t.ly"}
@@ -161,3 +161,46 @@ class AbuseCh(Module):
             ctx.enrich(out)
         else:
             ctx.message = "Sin rastro en URLhaus ni ThreatFox"
+
+
+@register
+class NetApiCompromised(Module):
+    name = "netapi_compromised"
+    title = "NetAPI (listas comprometidas)"
+    description = ("Comprueba si la IP atacó los sensores honeypot de NetAPI o si el dominio es de malware "
+                   "(sinkhole) o phishing.")
+    inputs = ("domain", "ip", "url")
+    optional_keys = ("netapi",)
+    sources = ("NetAPI",)
+
+    async def run(self, ctx):
+        t, v = ctx.entity["type"], ctx.value
+        if t == "url":
+            # Solo se envía el host: la ruta o la consulta pueden llevar tokens o correos.
+            v = (urlparse(v).hostname or "").rstrip(".")
+            if not v:
+                raise Skip("La URL no tiene host")
+        if t == "ip" and not is_public_ip(v):
+            raise Skip("IP privada o reservada: no hay datos públicos")
+        headers = {"Authorization": f"Bearer {ctx.key('netapi')}"} if ctx.key("netapi") else {}
+        st, d = await ctx.get_json("https://netapi.com/api-json/",
+                                   params={"method": "compromised-check", "value": v}, headers=headers)
+        if st == 429:
+            raise Skip("Límite de NetAPI alcanzado; añade una clave gratuita en Ajustes")
+        if st != 200 or not isinstance(d, dict) or "listed_ever" not in d:
+            ctx.message = f"NetAPI respondió {st}"
+            return
+        if not d.get("listed_ever"):
+            ctx.message = "No figura en las listas de NetAPI"
+            return
+        matched = d.get("matched_value")
+        page = (d.get("lists") or {}).get("page")
+        ctx.enrich({
+            "NetAPI: en la lista": "Ahora" if d.get("listed_now") else "Antes",
+            "NetAPI: motivo": d.get("block_reason"),
+            "NetAPI: coincide con": matched if matched and matched.lower() != v.lower() else None,
+            "NetAPI: primera vez": d.get("first_seen"),
+            "NetAPI: última vez": d.get("last_seen"),
+            "_links": [["NetAPI", page]] if page else [],
+        })
+        ctx.message = "NetAPI: en la lista ahora" if d.get("listed_now") else "NetAPI: estuvo en la lista"
