@@ -56,6 +56,7 @@ API_KEYS: dict[str, tuple[str, str]] = {
     "abusech": ("abuse.ch Auth-Key (URLhaus, ThreatFox, MalwareBazaar)", "https://auth.abuse.ch/"),
     "urlscan": ("URLScan.io", "https://urlscan.io/user/profile/"),
     "greynoise": ("GreyNoise Community", "https://viz.greynoise.io/account/api-key"),
+    "netapi": ("NetAPI (opcional: sube el límite de 1000 a 5000 consultas/día)", "https://netapi.com/dashboard/"),
     "github": ("GitHub token (sube el límite de 60 a 5000 peticiones/h)", "https://github.com/settings/tokens"),
     "numverify": ("Numverify", "https://numverify.com/product"),
     "hibp": ("Have I Been Pwned (de pago)", "https://haveibeenpwned.com/API/Key"),

@@ -24,7 +24,7 @@ PRESETS: dict[str, dict] = {
         "modules": [
             "dns_records", "whois_rdap", "ssl_cert", "crtsh", "subdomains",
             "ip_geo", "ip_bgp", "domain_deep_free", "wayback_cdx", "shodan_ip",
-            "virustotal_domain", "urlscan_domain", "abuseipdb",
+            "virustotal_domain", "urlscan_domain", "abuseipdb", "netapi_compromised",
         ],
     },
     "chile": {
