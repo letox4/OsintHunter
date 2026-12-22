@@ -40,8 +40,10 @@ CRYPTO_PATTERNS = {
     "ltc": re.compile(r"^(?:ltc1[ac-hj-np-z02-9]{25,62}|[LM][a-km-zA-HJ-NP-Z1-9]{26,33})$"),
     "doge": re.compile(r"^D[5-9A-HJ-NP-U][1-9A-HJ-NP-Za-km-z]{32}$"),
     "trx": re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$"),
+    "xno": re.compile(r"^(?:nano|xrb)_[13][13-9a-km-uw-z]{59}$"),
 }
-CRYPTO_NAMES = {"btc": "Bitcoin", "eth": "Ethereum / EVM", "ltc": "Litecoin", "doge": "Dogecoin", "trx": "Tron"}
+CRYPTO_NAMES = {"btc": "Bitcoin", "eth": "Ethereum / EVM", "ltc": "Litecoin", "doge": "Dogecoin", "trx": "Tron",
+                "xno": "Nano (XNO)"}
 
 
 def crypto_chain(value: str) -> str | None:
