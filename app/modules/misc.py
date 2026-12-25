@@ -80,7 +80,17 @@ EXPLORERS = {
     "ltc": "https://blockchair.com/litecoin/address/{}",
     "doge": "https://blockchair.com/dogecoin/address/{}",
     "trx": "https://tronscan.org/#/address/{}",
+    "xno": "https://nanexplorer.com/nano/account/{}",
 }
+
+# Nodo RPC público de Nano sin clave (https://docs.nano.org/commands/rpc-protocol/).
+NANO_RPC = "https://node.somenano.com/proxy"
+
+
+def nano_raw_to_xno(raw) -> str:
+    """1 XNO = 10^30 raw; aritmética entera para no perder precisión (un saldo tiene hasta 39 dígitos)."""
+    whole, frac = divmod(int(raw), 10 ** 30)
+    return f"{whole}.{frac // 10 ** 24:06d}"
 
 
 @register
@@ -89,7 +99,7 @@ class CryptoWallet(Module):
     title = "Cartera de criptomonedas"
     description = "Saldo, número de transacciones, fechas y principales contrapartes de una dirección."
     inputs = ("crypto",)
-    sources = ("mempool.space", "Ethplorer", "Blockchair")
+    sources = ("mempool.space", "Ethplorer", "Blockchair", "Nano RPC")
 
     async def run(self, ctx):
         a = ctx.value
@@ -102,6 +112,8 @@ class CryptoWallet(Module):
             await self._eth(ctx, a)
         elif chain in ("ltc", "doge"):
             await self._blockchair(ctx, a, {"ltc": "litecoin", "doge": "dogecoin"}[chain], 1e8)
+        elif chain == "xno":
+            await self._xno(ctx, a)
 
     async def _btc(self, ctx, a):
         st, d = await ctx.get_json(f"https://mempool.space/api/address/{a}")
@@ -142,6 +154,56 @@ class CryptoWallet(Module):
             "Tokens": tokens[:40] or None,
             "Es contrato": "Sí" if d.get("contractInfo") else None,
         })
+
+    async def _nano_rpc(self, ctx, payload):
+        r = await ctx.http.post(NANO_RPC, json=payload)
+        try:
+            data = r.json()
+        except ValueError:
+            data = None
+        if r.status_code != 200 or not isinstance(data, dict) or data.get("error"):
+            return None
+        return data
+
+    async def _xno(self, ctx, a):
+        # Nano: cada cuenta tiene su propia cadena; una transferencia es un bloque «send» del emisor
+        # y un bloque «receive» del destinatario. Lo enviado y aún no recibido figura como pendiente.
+        info = await self._nano_rpc(ctx, {"action": "account_info", "account": a,
+                                          "representative": "true", "receivable": "true"})
+        if not info:
+            # Una cuenta sin abrir («Account not found») aún puede tener XNO pendiente de recibir:
+            # account_balance responde también para ella.
+            bal = await self._nano_rpc(ctx, {"action": "account_balance", "account": a})
+            if not bal:
+                return
+            receivable = int(bal.get("receivable") or bal.get("pending") or 0)
+            ctx.enrich({
+                "Saldo": f"{nano_raw_to_xno(bal.get('balance') or 0)} XNO",
+                "Pendiente de recibir": f"{nano_raw_to_xno(receivable)} XNO" if receivable else None,
+            })
+            return
+        ts = int(info.get("modified_timestamp") or 0)
+        receivable = int(info.get("receivable") or info.get("pending") or 0)
+        ctx.enrich({
+            "Saldo": f"{nano_raw_to_xno(info.get('balance') or 0)} XNO",
+            "Pendiente de recibir": f"{nano_raw_to_xno(receivable)} XNO" if receivable else None,
+            "Bloques": info.get("block_count"),
+            "Representante": info.get("representative"),
+            "Última actividad": time.strftime("%Y-%m-%d", time.gmtime(ts)) if ts else None,
+        })
+        hist = await self._nano_rpc(ctx, {"action": "account_history", "account": a, "count": "50"})
+        entries = (hist or {}).get("history")
+        if not isinstance(entries, list):
+            return
+        counter: dict[str, int] = {}
+        for h in entries:
+            x = h.get("account")
+            if x and x != a:
+                counter[x] = counter.get(x, 0) + 1
+        for x, n in sorted(counter.items(), key=lambda kv: -kv[1])[:8]:
+            ctx.add("crypto", x, {"Red": CRYPTO_NAMES["xno"], "Transacciones en común (muestra)": n,
+                                  "_links": [["Explorador", EXPLORERS["xno"].format(x)]]},
+                    rel=f"contraparte ×{n}", pivot=False)
 
     async def _blockchair(self, ctx, a, chain, unit):
         st, d = await ctx.get_json(f"https://api.blockchair.com/{chain}/dashboards/address/{a}")
