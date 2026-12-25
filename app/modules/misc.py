@@ -171,6 +171,16 @@ class CryptoWallet(Module):
         info = await self._nano_rpc(ctx, {"action": "account_info", "account": a,
                                           "representative": "true", "receivable": "true"})
         if not info:
+            # Una cuenta sin abrir («Account not found») aún puede tener XNO pendiente de recibir:
+            # account_balance responde también para ella.
+            bal = await self._nano_rpc(ctx, {"action": "account_balance", "account": a})
+            if not bal:
+                return
+            receivable = int(bal.get("receivable") or bal.get("pending") or 0)
+            ctx.enrich({
+                "Saldo": f"{nano_raw_to_xno(bal.get('balance') or 0)} XNO",
+                "Pendiente de recibir": f"{nano_raw_to_xno(receivable)} XNO" if receivable else None,
+            })
             return
         ts = int(info.get("modified_timestamp") or 0)
         receivable = int(info.get("receivable") or info.get("pending") or 0)

@@ -80,10 +80,23 @@ class NanoCryptoTests(unittest.TestCase):
     def test_wallet_module_stops_on_rpc_error(self):
         from app.modules.misc import CryptoWallet
 
-        ctx = _Ctx({"account_info": {"error": "Account not found"}, "account_history": {}})
+        ctx = _Ctx({"account_info": {"error": "Account not found"},
+                    "account_balance": {"error": "Bad account number"}, "account_history": {}})
         asyncio.run(CryptoWallet()._xno(ctx, BURN))
         self.assertEqual(ctx.enriched, {})
-        self.assertEqual(len(ctx.http.calls), 1)
+        self.assertEqual([c[1]["action"] for c in ctx.http.calls], ["account_info", "account_balance"])
+
+    def test_unopened_account_shows_xno_waiting_to_be_received(self):
+        from app.modules.misc import CryptoWallet
+
+        # account_info has no account yet; account_balance still reports what was sent to it (> 2^53 raw)
+        ctx = _Ctx({"account_info": {"error": "Account not found"},
+                    "account_balance": {"balance": "0", "receivable": "1234567890123456789012345678901"},
+                    "account_history": {}})
+        asyncio.run(CryptoWallet()._xno(ctx, BURN))
+        self.assertEqual(ctx.enriched["Saldo"], "0.000000 XNO")
+        self.assertEqual(ctx.enriched["Pendiente de recibir"], "1.234567 XNO")
+        self.assertEqual([c[1]["action"] for c in ctx.http.calls], ["account_info", "account_balance"])
 
 
 if __name__ == "__main__":
