@@ -53,7 +53,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 input::placeholder, textarea::placeholder { color: #6f6258; }
 
 .topbar {
-  height: 52px; display: flex; align-items: center; gap: 18px; padding: 0 14px; position: relative;
+  height: 52px; display: flex; align-items: center; gap: 18px; padding: 0 14px; position: relative; z-index: 10;
   background: linear-gradient(180deg, #17110b, var(--panel)); border-bottom: 1px solid var(--border);
 }
 .topbar::after {
