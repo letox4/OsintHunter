@@ -7,6 +7,10 @@ const I18N_EN = {
     // ------------------------------------------------------------ barra superior y búsqueda
     "+ Nuevo": "+ New",
     "+ Nuevo caso": "+ New case",
+    "✎ Renombrar caso": "✎ Rename case",
+    "⇄ Fusionar con otro caso…": "⇄ Merge with another case…",
+    "📂 Importar caso JSON…": "📂 Import JSON case…",
+    "✕ Eliminar caso": "✕ Delete case",
     "Importar caso": "Import case",
     "Ajustes y claves API": "Settings & API keys",
     "Caso abierto": "Open case",
