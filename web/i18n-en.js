@@ -5,6 +5,7 @@
 const I18N_EN = {
   text: {
     // ------------------------------------------------------------ barra superior y búsqueda
+    "+ Nuevo": "+ New",
     "+ Nuevo caso": "+ New case",
     "Importar caso": "Import case",
     "Ajustes y claves API": "Settings & API keys",
