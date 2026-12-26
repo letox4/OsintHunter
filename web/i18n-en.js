@@ -1191,5 +1191,7 @@ const I18N_EN = {
   },
 };
 
-I18N.load(I18N_EN);
-I18N.start();
+if (I18N.lang === "en") {
+  I18N.load(I18N_EN);
+  I18N.start();
+}
