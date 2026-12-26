@@ -120,7 +120,7 @@ const I18N = (() => {
 
   function start() {
     if (lang === "es") return;
-    document.documentElement.lang = "en";
+    document.documentElement.lang = lang;
     document.title = tr(document.title);
     translateTree(document.body);
     new MutationObserver((muts) => {
