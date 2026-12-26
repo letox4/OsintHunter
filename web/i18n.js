@@ -3,8 +3,9 @@
 // Traducción de la interfaz. El código y los módulos escriben en español; en inglés se traduce lo que se muestra
 // (texto del DOM, atributos, diálogos, etiquetas del grafo e informe) con el diccionario de i18n-en.js.
 const I18N = (() => {
-  const lang = localStorage.getItem("osint-lang") === "en" ? "en" : "es";
-  const locale = lang === "en" ? "en-US" : "es-CL";
+  const _stored = localStorage.getItem("osint-lang");
+  const lang = ["en", "fr"].includes(_stored) ? _stored : "es";
+  const locale = lang === "en" ? "en-US" : lang === "fr" ? "fr-FR" : "es-CL";
   const exact = new Map(), keys = new Map(), patterns = [];
   const missing = new Set();
   const SPANISH = /[áéíóúñ¿¡]|\b(de|del|los|las|una|con|sin|para|que|por|sus|nodos?|cuentas?|buscar|investigar|caso)\b/i;
@@ -119,7 +120,7 @@ const I18N = (() => {
 
   function start() {
     if (lang === "es") return;
-    document.documentElement.lang = "en";
+    document.documentElement.lang = lang;
     document.title = tr(document.title);
     translateTree(document.body);
     new MutationObserver((muts) => {

@@ -1910,8 +1910,13 @@ $("#pngBtn").addEventListener("click", () => {
   a.click();
 });
 $("#exportBtn").addEventListener("click", () => { if (S.caseId) window.location = `/api/cases/${S.caseId}/export`; });
-$("#langBtn").textContent = I18N.lang === "en" ? "🌐 Español" : "🌐 English";
-$("#langBtn").addEventListener("click", () => I18N.setLang(I18N.lang === "en" ? "es" : "en"));
+const _LANG_CYCLE = ["es", "en", "fr"];
+const _LANG_NEXT_LABEL = { es: "🌐 English", en: "🌐 Français", fr: "🌐 Español" };
+$("#langBtn").textContent = _LANG_NEXT_LABEL[I18N.lang] ?? "🌐 English";
+$("#langBtn").addEventListener("click", () => {
+  const idx = _LANG_CYCLE.indexOf(I18N.lang);
+  I18N.setLang(_LANG_CYCLE[(idx + 1) % _LANG_CYCLE.length]);
+});
 
 // ---------------------------------------------------------------- informe
 const REPORT_SECTIONS = [
